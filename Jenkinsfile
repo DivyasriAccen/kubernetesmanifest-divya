@@ -1,28 +1,35 @@
 node {
-    def app
-
     stage('Clone repository') {
-      
-
         checkout scm
     }
 
     stage('Update GIT') {
-            script {
-                catchError(buildResult: 'SUCCESS', stageResult: 'FAILURE') {
-                    withCredentials([usernamePassword(credentialsId: 'github', passwordVariable: 'GIT_PASSWORD', usernameVariable: 'GIT_USERNAME')]) {
-                        //def encodedPassword = URLEncoder.encode("$GIT_PASSWORD",'UTF-8')
-                        sh "git config user.email raj@cloudwithraj.com"
-                        sh "git config user.name RajSaha"
-                        //sh "git switch master"
-                        sh "cat deployment.yaml"
-                        sh "sed -i 's+raj80dockerid/test.*+raj80dockerid/test:${DOCKERTAG}+g' deployment.yaml"
-                        sh "cat deployment.yaml"
-                        sh "git add ."
-                        sh "git commit -m 'Done by Jenkins Job changemanifest: ${env.BUILD_NUMBER}'"
-                        sh "git push https://${GIT_USERNAME}:${GIT_PASSWORD}@github.com/${GIT_USERNAME}/kubernetesmanifest.git HEAD:main"
-      }
+        withCredentials([usernamePassword(
+            credentialsId: 'github-creds',
+            usernameVariable: 'GIT_USERNAME',
+            passwordVariable: 'GIT_PASSWORD'
+        )]) {
+            sh '''
+                set -eu
+
+                git config user.name "DivyasriAccen"
+                git config user.email "divya@users.noreply.github.com"
+
+                cat deployment.yaml
+
+                sed -i "s|image: divyasri0200/test:.*|image: divyasri0200/test:${DOCKERTAG}|" deployment.yaml
+
+                cat deployment.yaml
+
+                git add deployment.yaml
+
+                if ! git diff --cached --quiet; then
+                    git commit -m "Update Docker image tag to ${DOCKERTAG}"
+                fi
+
+                git -c credential.helper='!f() { echo "username=$GIT_USERNAME"; echo "password=$GIT_PASSWORD"; }; f' \
+                    push https://github.com/DivyasriAccen/kubernetesmanifest-divya.git HEAD:main
+            '''
+        }
     }
-  }
-}
 }
